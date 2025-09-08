@@ -103,6 +103,30 @@ const ContactForm = () => {
     window.location.href = 'mailto:pankajguwalani0@gmail.com?subject=Wedding Photography Inquiry';
   };
 
+  const sendWhatsApp = async () => {
+    try {
+      await fetch('http://localhost:5000/api/send-whatsapp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: formData.name,
+          phone: formData.phone, // must be in international format, e.g., '919876543210'
+          message: formData.message,
+        }),
+      });
+      toast({
+        title: "WhatsApp Sent",
+        description: "Your inquiry was sent via WhatsApp!",
+      });
+    } catch (error) {
+      toast({
+        title: "WhatsApp Error",
+        description: "Could not send WhatsApp message.",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
     <section id="contact" className="p-6 lg:p-8 mt-12">
       <h3 className="text-2xl font-bold mb-6">Contact & Booking</h3>
