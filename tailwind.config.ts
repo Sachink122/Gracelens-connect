@@ -57,6 +57,8 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        /* GraceLens custom colors */
+        "background-gradient-start": "hsl(var(--background-gradient-start))",
       },
       borderRadius: {
         lg: "var(--radius)",
