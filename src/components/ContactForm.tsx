@@ -6,6 +6,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 
+const N8N_WEBHOOK_URL = "https://n8n.graceproductions.store/webhook/portfolio-inquiry";
+
 const ContactForm = () => {
   const [formData, setFormData] = useState({
     name: "",
@@ -29,7 +31,7 @@ const ContactForm = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!formData.name || !formData.email || !formData.message) {
       toast({
         title: "Missing Information",
@@ -41,58 +43,40 @@ const ContactForm = () => {
 
     setIsSubmitting(true);
 
-    // If webhook URL is provided, use n8n integration
-    if (webhookUrl) {
-      try {
-        await fetch(webhookUrl, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          mode: "no-cors",
-          body: JSON.stringify({
-            type: "contact_form",
-            timestamp: new Date().toISOString(),
-            data: formData,
-            source: "GraceLens Wedding Portfolio"
-          }),
-        });
+    try {
+      await fetch(N8N_WEBHOOK_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          type: "contact_form",
+          timestamp: new Date().toISOString(),
+          data: formData,
+          source: "GraceLens Wedding Portfolio"
+        }),
+      });
 
-        toast({
-          title: "Message Sent",
-          description: "Your inquiry has been sent via n8n automation. We'll get back to you soon!",
-        });
-        
-        // Reset form
-        setFormData({
-          name: "",
-          email: "",
-          message: "",
-          phone: "",
-          weddingDate: "",
-          location: ""
-        });
-      } catch (error) {
-        console.error("Webhook error:", error);
-        toast({
-          title: "Error",
-          description: "There was an issue sending your message. Please try the email option.",
-          variant: "destructive",
-        });
-      }
-    } else {
-      // Fallback to email
-      const subject = encodeURIComponent(`Wedding Photography Inquiry from ${formData.name}`);
-      const body = encodeURIComponent(
-        `Name: ${formData.name}\nEmail: ${formData.email}\nPhone: ${formData.phone}\nWedding Date: ${formData.weddingDate}\nLocation: ${formData.location}\n\nMessage:\n${formData.message}`
-      );
-      const mailto = `mailto:pankajguwalani0@gmail.com?subject=${subject}&body=${body}`;
-      
-      window.location.href = mailto;
-      
       toast({
-        title: "Opening Email Client",
-        description: "Your email client will open with the pre-filled message.",
+        title: "Message Sent",
+        description: "Your inquiry has been sent! We'll get back to you soon.",
+      });
+
+      // Reset form
+      setFormData({
+        name: "",
+        email: "",
+        message: "",
+        phone: "",
+        weddingDate: "",
+        location: ""
+      });
+    } catch (error) {
+      console.error("Webhook error:", error);
+      toast({
+        title: "Error",
+        description: "There was an issue sending your message. Please try again later.",
+        variant: "destructive",
       });
     }
 

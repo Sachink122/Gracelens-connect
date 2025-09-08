@@ -1,0 +1,312 @@
+{
+  "name": "Portfolio Inquiry Advanced Flow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "portfolio-inquiry"
+      },
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [200, 200]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Extract and normalize data\nconst data = $json.data || $json;\nreturn [{json: {\n  name: data.name || '',\n  email: data.email || '',\n  phone: data.phone || '',\n  weddingDate: data.weddingDate || '',\n  location: data.location || '',\n  message: data.message || '',\n  timestamp: new Date().toISOString()\n}}];"
+      },
+      "name": "Extract Data",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [400, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.email}}",
+              "operation": "isEmpty"
+            },
+            {
+              "value1": "={{$json.phone}}",
+              "operation": "isEmpty"
+            }
+          ]
+        }
+      },
+      "name": "Check Required Fields",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [600, 200]
+    },
+    {
+      "parameters": {
+        "functionCode": "return [{json: {error: 'Missing email or phone. Please provide at least one contact method.'}}];"
+      },
+      "name": "Missing Contact Error",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [800, 100]
+    },
+    {
+      "parameters": {
+        "authentication": "none",
+        "requestMethod": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=YOUREMINI_API_KEY",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={\n  \"contents\": [\n    {\n      \"parts\": [\n        {\n          \"text\": \"A new inquiry:\\nName: {{$json.name}}\\nEmail: {{$json.email}}\\nPhone: {{$json.phone}}\\nWedding Date: {{$json.weddingDate}}\\nLocation: {{$json.location}}\\nMessage: {{$json.message}}\\nReply in {{$json.language}}.\"\n        }\n      ]\n    }\n  ]\n}"
+      },
+      "name": "Gemini AI Response",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [800, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "your@email.com",
+        "toEmail": "={{$json.email}}",
+        "subject": "Thank you for your inquiry!",
+        "text": "={{$node[\"Gemini AI Response\"].json.choices[0].message.content}}"
+      },
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [1000, 200]
+    },
+    {
+      "parameters": {
+        "authentication": "none",
+        "requestMethod": "POST",
+        "url": "http://whatsapp-bridge:3000/send",
+        "jsonParameters": true,
+        "bodyParametersJson": "={ \"to\": $json.phone, \"text\": $node[\"Gemini AI Response\"].json.choices[0].message.content }"
+      },
+      "name": "Send WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {
+        "sheetId": "your_google_sheet_id",
+        "range": "Sheet1!A:H",
+        "valueInputMode": "USER_ENTERED",
+        "options": {},
+        "values": "={{ [ $json.name, $json.email, $json.phone, $json.weddingDate, $json.location, $json.message, $node[\"Gemini AI Response\"].json.choices[0].message.content, $json.timestamp ] }}"
+      },
+      "name": "Add to Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "position": [1200, 250]
+    },
+    {
+      "parameters": {
+        "functionCode": "return [{json: {result: 'Inquiry processed successfully.'}}];"
+      },
+      "name": "Success Response",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1400, 250]
+    },
+    {
+      "parameters": {
+        "fromEmail": "your@email.com",
+        "toEmail": "admin@yourdomain.com",
+        "subject": "New Wedding Inquiry from {{$json.name}}",
+        "text": "New inquiry details:\n\nName: {{$json.name}}\nEmail: {{$json.email}}\nPhone: {{$json.phone}}\nWedding Date: {{$json.weddingDate}}\nLocation: {{$json.location}}\nMessage: {{$json.message}}\n\nAI Reply: {{$node[\"Gemini AI Response\"].json.choices[0].message.content}}"
+      },
+      "name": "Notify Admin",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [1200, 400]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "baseId": "your_airtable_base_id",
+        "tableId": "your_table_id",
+        "fields": {
+          "Name": "={{$json.name}}",
+          "Email": "={{$json.email}}",
+          "Phone": "={{$json.phone}}",
+          "Wedding Date": "={{$json.weddingDate}}",
+          "Location": "={{$json.location}}",
+          "Message": "={{$json.message}}",
+          "AI Reply": "={{$node[\"Gemini AI Response\"].json.choices[0].message.content}}"
+        }
+      },
+      "name": "Add to Airtable",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 1,
+      "position": [1200, 500]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "dateTime": [
+            {
+              "value1": "={{$json.weddingDate}}",
+              "operation": "after",
+              "value2": "={{$now.add(30, 'days').format('YYYY-MM-DD')}}"
+            }
+          ]
+        }
+      },
+      "name": "Is Urgent?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1000, 400]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Extract Gemini reply text\nconst candidates = $json.candidates || [];\nconst aiReply = candidates[0]?.content?.parts[0]?.text || \"Thank you for your inquiry!\";\nreturn [{ json: { ...$json, aiReply } }];"
+      },
+      "name": "Extract AI Reply",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1000, 500]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Data": {
+      "main": [
+        [
+          {
+            "node": "Check Required Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Required Fields": {
+      "main": [
+        [
+          {
+            "node": "Missing Contact Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini AI Response": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Add to Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Add to Airtable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to Google Sheet": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Admin": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to Airtable": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Urgent?": {
+      "main": [
+        [
+          {
+            "node": "Extract AI Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

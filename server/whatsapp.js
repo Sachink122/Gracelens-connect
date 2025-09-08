@@ -37,7 +37,7 @@ client.on('message', async (msg) => {
     const customerMessage = msg.body;
 
     // Send the message to n8n webhook
-    const webhookResponse = await axios.post('YOUR_N8N_WEBHOOK_URL', {
+    const webhookResponse = await axios.post('https://n8n.graceproductions.store/webhook/portfolio-inquiry', {
       from: customerNumber,
       message: customerMessage,
     });
